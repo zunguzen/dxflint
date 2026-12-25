@@ -45,9 +45,24 @@ def _print_report(items, label):
             print(f"  {it['layer']}: {it['entities']} entities -> {it['target']} ({it['rule']})")
         elif it['kind'] == 'dropped':
             print(f"  {it['layer']}: {it['entities']} entities dropped (unknown: drop)")
+        elif it['kind'] == 'color':
+            if 'expected' in it:
+                print(f"  {it['layer']}: layer color {it['actual']} != {it['expected']}")
+            else:
+                print(f"  {it['layer']}: layer color set to {it['set']}")
+        elif it['kind'] == 'lineweight':
+            if 'expected' in it:
+                print(f"  {it['layer']}: lineweight {it['actual']} != {it['expected']}")
+            else:
+                print(f"  {it['layer']}: lineweight set to {it['set']}")
+        elif it['kind'] == 'purge_layer':
+            print(f"  {it['layer']}: unused layer definition removed")
         elif it['kind'] == 'unknown_layer':
             print(f"  WARNING: unknown layer {it['layer']} "
                   f"({it['entities']} entities, action: {it['action']})")
+        elif it['kind'] == 'entity_color_override':
+            print(f"  WARNING: {it['entities']} entities on {it['layer']} carry an "
+                  f"explicit color (BYLAYER expected) — apply does not overwrite it")
         elif it['kind'] == 'unknown_summary':
             print(f"  WARNING: {it['entities']} entities ({it['pct']}%) on unknown layers "
                   f"— threshold {it['threshold_pct']}% exceeded")
