@@ -5,8 +5,8 @@ A linter/formatter for CAD drawings: check DXF files against a declarative
 batch-capable, idempotent, non-destructive.
 
 ```console
-dxflint check *.dxf -s стандарт.json     # report violations, change nothing
-dxflint apply *.dxf -s стандарт.json -o out/   # reconcile, inputs untouched
+dxflint check *.dxf -s standard.json     # report violations, change nothing
+dxflint apply *.dxf -s standard.json -o out/   # reconcile, inputs untouched
 ```
 
 Status: **design phase** — see `docs/design/dxflint-v1.md` and `docs/adr/0001-…md`.
