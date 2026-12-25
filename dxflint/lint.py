@@ -69,9 +69,44 @@ def _resolve_all(doc, standard):
     return counts
 
 
+def _layer_style_checks(doc, standard, violations):
+    """Per-target color/lineweight on the layer table (BYLAYER entities
+    render from the layer definition — the contract point)."""
+    targets = standard.get('layers', {}).get('targets', {})
+    for target_name, spec in targets.items():
+        if target_name not in doc.layers:
+            continue
+        layer = doc.layers.get(target_name)
+        if 'color' in spec and layer.dxf.color != spec['color']:
+            violations.append({'kind': 'color', 'layer': target_name,
+                               'actual': layer.dxf.color, 'expected': spec['color']})
+        if 'lineweight' in spec and layer.dxf.lineweight != spec['lineweight']:
+            violations.append({'kind': 'lineweight', 'layer': target_name,
+                               'actual': layer.dxf.lineweight,
+                               'expected': spec['lineweight']})
+
+
+def _entity_override_warnings(doc, standard, warnings):
+    """Entities with an explicit color (not BYLAYER) on a layer whose target
+    fixes a color: the override beats the contract visually — reported,
+    never silently overwritten by apply (v1 decision)."""
+    targets = standard.get('layers', {}).get('targets', {})
+    layers_cfg = standard.get('layers', {})
+    overrides = Counter()
+    for entity, layer in iter_entities(doc):
+        if entity.dxf.get('color', 256) == 256:
+            continue
+        target, _ = resolve_layer(layer, layers_cfg)
+        if 'color' in targets.get(target, {}):
+            overrides[layer] += 1
+    for layer, n in sorted(overrides.items()):
+        warnings.append({'kind': 'entity_color_override', 'layer': layer,
+                         'entities': n})
+
+
 def check_document(doc, standard):
-    """Check the document: violations (layer != target) and warnings
-    (layers that fell to the unknown policy)."""
+    """Check the document: violations (layer != target, wrong layer-table
+    style) and warnings (unknown layers, explicit entity color overrides)."""
     violations, warnings = [], []
     threshold = standard.get('layers', {}).get('unknown', {}).get('warn_threshold_pct')
     total = sum(_resolve_all(doc, standard).values()) or 1
@@ -89,6 +124,8 @@ def check_document(doc, standard):
         warnings.append({'kind': 'unknown_summary',
                          'entities': unknown_total, 'pct': round(unknown_total * 100 / total, 1),
                          'threshold_pct': threshold})
+    _layer_style_checks(doc, standard, violations)
+    _entity_override_warnings(doc, standard, warnings)
     return {'violations': violations, 'warnings': warnings}
 
 
@@ -104,10 +141,57 @@ def _ensure_layer_def(doc, name, source_layer):
         doc.layers.add(name)
 
 
+def _apply_layer_styles(doc, standard, changes):
+    """Enforce per-target color/lineweight on layer definitions (v1:
+    entities keep BYLAYER; explicit entity overrides are reported only)."""
+    targets = standard.get('layers', {}).get('targets', {})
+    for target_name, spec in targets.items():
+        if target_name not in doc.layers:
+            continue
+        layer = doc.layers.get(target_name)
+        if 'color' in spec and layer.dxf.color != spec['color']:
+            layer.dxf.color = spec['color']
+            changes.append({'kind': 'color', 'layer': target_name,
+                            'set': spec['color']})
+        if 'lineweight' in spec and layer.dxf.lineweight != spec['lineweight']:
+            layer.dxf.lineweight = spec['lineweight']
+            changes.append({'kind': 'lineweight', 'layer': target_name,
+                            'set': spec['lineweight']})
+
+
+def _purge_unused_layer_defs(doc, standard, changes):
+    """Remove layer definitions left without entities after the mapping.
+    Kept: 0, DEFPOINTS, DIFF_*, targets, kept layers, and anything still
+    referenced anywhere (incl. Paper_Space/*D blocks, which apply skips)."""
+    layers_cfg = standard.get('layers', {})
+    used = set()
+    for block in doc.blocks:            # all blocks, incl. model and anonymous
+        for entity in block:
+            if entity.dxf.hasattr('layer'):
+                used.add(entity.dxf.layer.upper())
+    for layer in list(doc.layers):
+        name = layer.dxf.name
+        target, _ = resolve_layer(name, layers_cfg)
+        if target == name:
+            continue                  # targets, match-kept and unknown-keep stay
+        upper = name.upper()
+        if upper in ('0', 'DEFPOINTS') or upper.startswith('DIFF_'):
+            continue
+        if upper in used:
+            continue
+        try:
+            doc.layers.remove(name)
+            changes.append({'kind': 'purge_layer', 'layer': name})
+        except Exception:
+            pass
+
+
 def apply_to_document(doc, standard):
     """Apply the standard to the document (in memory): move entities to
-    target layers; unknown 'drop' deletes them. Returns the change report.
-    Idempotent: a second run on its own output reports zero changes."""
+    target layers, enforce target color/lineweight on layer definitions,
+    optionally purge unused layer definitions; unknown 'drop' deletes
+    entities. Returns the change report. Idempotent: a second run on its
+    own output reports zero changes."""
     layers_cfg = standard.get('layers', {})
     changes, warnings = [], []
     by_layer = {}
@@ -131,4 +215,8 @@ def apply_to_document(doc, standard):
         if rule == 'unknown':
             warnings.append({'kind': 'unknown_layer', 'layer': layer,
                              'entities': len(entities), 'action': 'to0'})
+    _apply_layer_styles(doc, standard, changes)
+    _entity_override_warnings(doc, standard, warnings)
+    if standard.get('purge_unused'):
+        _purge_unused_layer_defs(doc, standard, changes)
     return {'changes': changes, 'warnings': warnings}

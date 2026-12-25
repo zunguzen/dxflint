@@ -11,6 +11,10 @@ SCHEMA_VERSION = 1
 
 _ACTIONS = ('to0', 'keep', 'drop')
 
+# Valid DXF lineweight values (100ths of mm) plus -3 (BYLAYER) for layer defs
+VALID_LINEWEIGHTS = {-3, -2, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53,
+                     60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211}
+
 
 class StandardError(Exception):
     """The standard file is missing or invalid."""
@@ -43,6 +47,14 @@ def load_standard(path):
     for name, spec in targets.items():
         if not isinstance(spec.get('aliases', []), list):
             raise StandardError(f'{path}: aliases of layer {name!r} must be a list')
+        if 'color' in spec and not (isinstance(spec['color'], int)
+                                    and 1 <= spec['color'] <= 255):
+            raise StandardError(
+                f'{path}: color of target {name!r} must be an ACI index 1-255')
+        if 'lineweight' in spec and spec['lineweight'] not in VALID_LINEWEIGHTS:
+            raise StandardError(
+                f'{path}: lineweight of target {name!r} must be a valid DXF '
+                f'lineweight (100ths of mm), e.g. 25')
     match = layers.get('match', [])
     if not isinstance(match, list):
         raise StandardError(f'{path}: "layers.match" must be a list of rules')
@@ -56,4 +68,6 @@ def load_standard(path):
     if unknown.get('action', 'to0') not in _ACTIONS:
         raise StandardError(
             f"{path}: unknown.action must be one of {', '.join(_ACTIONS)}")
+    if not isinstance(data.get('purge_unused', False), bool):
+        raise StandardError(f'{path}: purge_unused must be true or false')
     return data

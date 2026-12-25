@@ -121,10 +121,10 @@ dxflint --version
 
 ## Slices
 
-1. [ ] Skeleton: pyproject, package, CLI with `check`/`apply` on one file; layer
+1. [x] Skeleton: pyproject, package, CLI with `check`/`apply` on one file; layer
        engine with aliases + `match` + `unknown` (the proven ~100 lines from
        Archi_task `task.py`, generalized); synthetic-fixture tests.
-2. [ ] Colors + lineweights per target; `purge_unused`; warnings (unknown layers,
+2. [~] Colors + lineweights per target; `purge_unused`; warnings (unknown layers,
        threshold, overrides); report format (text + JSON).
 3. [ ] Text styles (aliases + style table); `entities.drop_types`.
 4. [ ] Batch: directories, `-o`, `--dry-run`; idempotency + non-destructiveness
