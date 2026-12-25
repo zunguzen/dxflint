@@ -69,6 +69,53 @@ def _resolve_all(doc, standard):
     return counts
 
 
+# Entities that carry a text style reference (dxf.style)
+STYLED_TYPES = {'TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF'}
+
+
+def resolve_style(name, styles_cfg):
+    """Target style for a style reference: exact target name -> alias ->
+    keep as-is (no unknown policy in v1: styles are not force-mapped).
+    Returns (target, rule) with rule in {'target','alias','unknown'}."""
+    for target, spec in styles_cfg.items():
+        if target.upper() == name.upper():
+            return target, 'target'
+        for alias in spec.get('aliases', []):
+            if alias.upper() == name.upper():
+                return target, 'alias'
+    return name, 'unknown'
+
+
+def _style_refs(doc):
+    """{style name: [entities]} within the iter scope."""
+    refs = {}
+    for entity, _ in iter_entities(doc):
+        if entity.dxftype() in STYLED_TYPES:
+            refs.setdefault(entity.dxf.style, []).append(entity)
+    return refs
+
+
+def _style_table_checks(doc, standard, violations):
+    """Target styles must exist with the configured font (case-insensitive
+    filename comparison)."""
+    for target, spec in standard.get('text_styles', {}).items():
+        font = spec.get('font')
+        if font is None:
+            continue
+        if target not in doc.styles:
+            violations.append({'kind': 'style_table', 'style': target,
+                               'expected_font': font, 'actual_font': None})
+            continue
+        actual = doc.styles.get(target).dxf.font
+        if (actual or '').lower() != font.lower():
+            violations.append({'kind': 'style_table', 'style': target,
+                               'expected_font': font, 'actual_font': actual})
+
+
+def _drop_types(standard):
+    return {t.upper() for t in standard.get('entities', {}).get('drop_types', [])}
+
+
 def _layer_style_checks(doc, standard, violations):
     """Per-target color/lineweight on the layer table (BYLAYER entities
     render from the layer definition — the contract point)."""
@@ -126,6 +173,26 @@ def check_document(doc, standard):
                          'threshold_pct': threshold})
     _layer_style_checks(doc, standard, violations)
     _entity_override_warnings(doc, standard, warnings)
+    # text styles: entity refs + the style table
+    styles_cfg = standard.get('text_styles', {})
+    if styles_cfg:
+        for style, entities in sorted(_style_refs(doc).items()):
+            target, rule = resolve_style(style, styles_cfg)
+            if target != style:
+                violations.append({'kind': 'style', 'style': style,
+                                   'target': target, 'entities': len(entities),
+                                   'rule': rule})
+            elif rule == 'unknown':
+                warnings.append({'kind': 'unknown_style', 'style': style,
+                                 'entities': len(entities)})
+        _style_table_checks(doc, standard, violations)
+    # dropped entity types
+    drop = _drop_types(standard)
+    if drop:
+        counts = Counter(e.dxftype() for e, _ in iter_entities(doc))
+        for t, n in sorted(counts.items()):
+            if t in drop:
+                violations.append({'kind': 'entity_type', 'type': t, 'entities': n})
     return {'violations': violations, 'warnings': warnings}
 
 
@@ -186,6 +253,67 @@ def _purge_unused_layer_defs(doc, standard, changes):
             pass
 
 
+def _apply_text_styles(doc, standard, changes):
+    """Rename entity style refs to targets and enforce the style table
+    (create missing targets with the configured font; fix wrong fonts)."""
+    styles_cfg = standard.get('text_styles', {})
+    for style, entities in sorted(_style_refs(doc).items()):
+        target, rule = resolve_style(style, styles_cfg)
+        if target != style:
+            for entity in entities:
+                entity.dxf.style = target
+            changes.append({'kind': 'style', 'style': style, 'target': target,
+                            'entities': len(entities), 'rule': rule})
+    for target, spec in styles_cfg.items():
+        font = spec.get('font')
+        if font is None:
+            continue
+        if target not in doc.styles:
+            doc.styles.add(target, font=font)
+            changes.append({'kind': 'style_table', 'style': target, 'set_font': font})
+        else:
+            entry = doc.styles.get(target)
+            if (entry.dxf.font or '').lower() != font.lower():
+                entry.dxf.font = font
+                changes.append({'kind': 'style_table', 'style': target,
+                                'set_font': font})
+
+
+def _apply_drop_types(doc, standard, changes):
+    drop = _drop_types(standard)
+    if not drop:
+        return
+    doomed = [e for e, _ in iter_entities(doc) if e.dxftype() in drop]
+    counts = Counter(e.dxftype() for e in doomed)
+    for entity in doomed:
+        entity.destroy()
+    for t, n in sorted(counts.items()):
+        changes.append({'kind': 'dropped_type', 'type': t, 'entities': n})
+
+
+def _purge_unused_style_defs(doc, standard, changes):
+    """Remove style definitions left unreferenced after the rename.
+    Kept: targets and unknown styles (v1 keeps unmapped styles by design);
+    references are counted everywhere, incl. Paper_Space blocks."""
+    used = set()
+    for block in doc.blocks:
+        for entity in block:
+            if entity.dxftype() in STYLED_TYPES:
+                used.add(entity.dxf.style.upper())
+    for entry in list(doc.styles):
+        name = entry.dxf.name
+        target, _ = resolve_style(name, standard.get('text_styles', {}))
+        if target == name:
+            continue
+        if name.upper() in used:
+            continue
+        try:
+            doc.styles.remove(name)
+            changes.append({'kind': 'purge_style', 'style': name})
+        except Exception:
+            pass
+
+
 def apply_to_document(doc, standard):
     """Apply the standard to the document (in memory): move entities to
     target layers, enforce target color/lineweight on layer definitions,
@@ -215,8 +343,11 @@ def apply_to_document(doc, standard):
         if rule == 'unknown':
             warnings.append({'kind': 'unknown_layer', 'layer': layer,
                              'entities': len(entities), 'action': 'to0'})
+    _apply_drop_types(doc, standard, changes)
     _apply_layer_styles(doc, standard, changes)
+    _apply_text_styles(doc, standard, changes)
     _entity_override_warnings(doc, standard, warnings)
     if standard.get('purge_unused'):
         _purge_unused_layer_defs(doc, standard, changes)
+        _purge_unused_style_defs(doc, standard, changes)
     return {'changes': changes, 'warnings': warnings}
