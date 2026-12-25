@@ -70,4 +70,19 @@ def load_standard(path):
             f"{path}: unknown.action must be one of {', '.join(_ACTIONS)}")
     if not isinstance(data.get('purge_unused', False), bool):
         raise StandardError(f'{path}: purge_unused must be true or false')
+    styles = data.get('text_styles', {})
+    if not isinstance(styles, dict):
+        raise StandardError(f'{path}: "text_styles" must be an object')
+    for name, spec in styles.items():
+        if not isinstance(spec, dict):
+            raise StandardError(f'{path}: text style {name!r} must be an object')
+        if not isinstance(spec.get('aliases', []), list):
+            raise StandardError(f'{path}: aliases of text style {name!r} must be a list')
+        if 'font' in spec and not isinstance(spec['font'], str):
+            raise StandardError(f'{path}: font of text style {name!r} must be a string')
+    entities = data.get('entities', {})
+    if not isinstance(entities, dict):
+        raise StandardError(f'{path}: "entities" must be an object')
+    if not isinstance(entities.get('drop_types', []), list):
+        raise StandardError(f'{path}: entities.drop_types must be a list')
     return data
