@@ -50,10 +50,11 @@ lists and unknown layers produce warnings, never silent flattening.
 
 ## Status
 
-Slice 1 (layer engine + check/apply CLI) implemented — 31 tests, verified on a
-real 1.7 MB drawing (check 1.1 s, apply 1.3 s). Roadmap: colors/lineweights
-per target, text styles, batch directories, PyPI release. See
-`docs/design/dxflint-v1.md` and the ADR.
+Slices 1–3 implemented (layer engine with aliases and unknown policies,
+colors/lineweights, purge, text styles, drop_types) — 56 tests, verified on a
+real 1.7 MB drawing (check ~1 s, apply ~1.3 s). Packaging release-ready:
+`build` + `twine check` PASSED, wheel smoke-tested from a clean venv; PyPI
+upload pending the owner's go. See `docs/design/dxflint-v1.md` and the ADR.
 
 Related: [dxfdiff](https://github.com/zunguzen/dxfdiff) (diff engine,
 independent); ArchiTask (private) is consumer #1.
