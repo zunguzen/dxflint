@@ -84,6 +84,10 @@ JSON, one file, required (missing/malformed = hard error — never silent defaul
 
 - Layer matching precedence (case-insensitive, deterministic, first match wins):
   exact target name → alias list → `match` rules in file order → `unknown` policy.
+- **Canonical spelling (found in slice 1, 2026-12-25):** targets fix the exact
+  spelling — a layer differing only in case is resolved but reported by `check`,
+  and `apply` normalizes it to the standard's spelling (linter semantics,
+  consistent with case-insensitive resolution).
 - `unknown.action`: `to0` | `keep` | `drop`. Warnings always list unmapped layers
   with entity counts; `warn_threshold_pct` upgrades to a loud summary.
 - Colors/lineweights per target: set on **target layers** and applied to entities
