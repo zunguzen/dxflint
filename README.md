@@ -12,5 +12,6 @@ dxflint apply *.dxf -s стандарт.json -o out/   # reconcile, inputs untou
 Status: **design phase** — see `docs/design/dxflint-v1.md` and `docs/adr/0001-…md`.
 No code exists yet; both documents await approval before implementation.
 
-Related: [dxfdiff](../Dxf_Diff_lean) (diff engine, independent — no dependency either
-way) consumes nothing from here; [Archi_task](../Archi_task) will be consumer #1.
+Related: [dxfdiff](https://github.com/zunguzen/dxfdiff) (diff engine, independent —
+no dependency either way) consumes nothing from here; Archi_task (private) will be
+consumer #1.
