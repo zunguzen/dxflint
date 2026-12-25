@@ -1,4 +1,4 @@
-"""CLI: коды выхода, --json, необратимость входов, dry-run."""
+"""CLI: exit codes, --json, input immutability, dry-run."""
 import json
 
 import ezdxf
@@ -52,8 +52,8 @@ def test_apply_writes_output_not_input(dxf_file, standard_file, tmp_path):
     before = dxf_file.read_bytes()
     out = tmp_path / 'out'
     code = main(['apply', str(dxf_file), '-s', str(standard_file), '-o', str(out)])
-    assert code == 1                       # были изменения
-    assert dxf_file.read_bytes() == before                    # вход не тронут
+    assert code == 1                       # changes were made
+    assert dxf_file.read_bytes() == before                    # input untouched
     result = out / 'plan.dxf'
     assert result.exists()
     doc = ezdxf.readfile(str(result))
@@ -75,12 +75,12 @@ def test_apply_idempotent_exit_0(dxf_file, standard_file, tmp_path):
     code = main(['apply', str(out / 'plan.dxf'), '-s', str(standard_file),
                  '-o', str(out / 'again')])
     assert code == 0
-    assert not (out / 'again' / 'plan.dxf').exists()   # менять нечего — и не писали
+    assert not (out / 'again' / 'plan.dxf').exists()   # nothing to change — nothing written
 
 
 def test_apply_compliant_input_no_output(dxf_file, standard_file, tmp_path):
     out = tmp_path / 'out'
     main(['apply', str(dxf_file), '-s', str(standard_file), '-o', str(out)])
-    # второй прогон уже соответствует: exit 0, файл не перезаписывался
+    # a compliant result: exit 0, no rewrite
     code = main(['check', str(out / 'plan.dxf'), '-s', str(standard_file)])
     assert code == 0

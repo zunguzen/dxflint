@@ -1,4 +1,4 @@
-"""Загрузка и валидация файла стандарта."""
+"""Loading and validation of the standard file."""
 import json
 
 import pytest
@@ -13,21 +13,21 @@ def test_load_valid(standard_file):
 
 
 def test_missing_file(tmp_path):
-    with pytest.raises(StandardError, match='не найден'):
+    with pytest.raises(StandardError, match='not found'):
         load_standard(tmp_path / 'nope.json')
 
 
 def test_malformed_json(tmp_path):
     path = tmp_path / 'bad.json'
     path.write_text('{oops', encoding='utf-8')
-    with pytest.raises(StandardError, match='битый JSON'):
+    with pytest.raises(StandardError, match='malformed JSON'):
         load_standard(path)
 
 
 def test_wrong_schema(tmp_path):
     path = tmp_path / 'schema.json'
     path.write_text(json.dumps({'schema': 99, 'layers': {}}), encoding='utf-8')
-    with pytest.raises(StandardError, match='схема'):
+    with pytest.raises(StandardError, match='schema'):
         load_standard(path)
 
 

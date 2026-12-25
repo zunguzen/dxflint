@@ -9,9 +9,12 @@
   and unknown layers produce warnings, never silent flattening.
 - Audience: site harnesses (Archi_task is consumer #1) + the CAD community
   (batch standards enforcement / migration when paperwork standards drift).
-- Language policy: **internal files are English** — names, schemas, docs, code,
-  CLI flags. Russian only inside *data* values (layer names, aliases in standard
-  files — real-world vocabulary) and, where a consumer needs it, in report text.
+- Language policy: **English only everywhere** — this is an open-source,
+  universal library: names, schemas, docs, code, CLI messages, report text,
+  tests. Non-ASCII appears only as *data* (layer names, aliases in standard
+  files — real-world vocabulary, incl. test fixtures). All localization is
+  the consumer's job (ArchiTask renders its own localized output from the
+  language-neutral report data and `--json`).
 - Stack: Python 3.9+, setuptools; runtime dep `ezdxf` only; dev dep `pytest`.
   Console script: `dxflint`. Distribution: `dxflint`. MIT.
 

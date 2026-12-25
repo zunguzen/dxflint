@@ -1,4 +1,4 @@
-"""Разрешение слоёв и движок check/apply (чистые функции)."""
+"""Layer resolution and the check/apply engine (pure functions)."""
 from conftest import make_doc
 
 from dxflint import lint
@@ -55,7 +55,7 @@ def test_check_reports_by_layer(standard):
                             'entities': 5, 'rule': 'alias'}
     assert layers['ВК']['target'] == 'сантех_оборудование'
     assert '1_ОСИ' not in layers
-    # КР и ВК пришли по явным псевдонимам — это НЕ неизвестные слои
+    # КР and ВК arrived via explicit aliases — they are NOT unknown layers
     assert report['warnings'] == []
 
 
@@ -85,7 +85,7 @@ def test_apply_moves_layers(standard):
         counts.setdefault(entity.dxf.layer, 0)
         counts[entity.dxf.layer] += 1
     assert counts == {'0': 5, 'сантех_оборудование': 3}
-    assert 'сантех_оборудование' in doc.layers     # определение создано
+    assert 'сантех_оборудование' in doc.layers     # definition created
 
 
 def test_apply_is_idempotent(standard):

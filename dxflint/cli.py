@@ -1,12 +1,13 @@
 """CLI: dxflint check / apply.
 
-check — проверить файлы против стандарта, ничего не меняя.
-apply — привести файлы к стандарту: входные файлы не трогаются,
-результат пишется в каталог -o (или только отчёт при --dry-run).
+check — validate files against the standard, changing nothing.
+apply — reconcile files to the standard: inputs are never touched,
+results go to the -o directory (or report-only with --dry-run).
 
-Машиный контракт: --json — только результат в stdout (диагностика
-в stderr); коды выхода: 0 — ок, 1 — нарушения/изменения, 2 — ошибки
-чтения/стандарта."""
+Machine contract: --json — stdout carries only the report (diagnostics
+to stderr); exit codes: 0 — ok, 1 — violations/changes, 2 — read or
+standard errors.
+"""
 import argparse
 import json
 import sys
@@ -20,7 +21,7 @@ from dxflint.standard import StandardError, load_standard
 
 
 def _collect_files(paths):
-    """Явные пути к .dxf (каталоги — на срезе батчей; здесь — файлы)."""
+    """Explicit .dxf paths (directories — with the batch slice)."""
     files = []
     for p in paths:
         path = Path(p)
@@ -35,21 +36,21 @@ def _load(path):
     try:
         return ezdxf.readfile(str(path))
     except Exception as e:
-        raise StandardError(f'не удалось прочитать {path}: {e}') from e
+        raise StandardError(f'failed to read {path}: {e}') from e
 
 
 def _print_report(items, label):
     for it in items:
         if it['kind'] == 'layer':
-            print(f"  {it['layer']}: {it['entities']} объектов -> {it['target']} ({it['rule']})")
+            print(f"  {it['layer']}: {it['entities']} entities -> {it['target']} ({it['rule']})")
         elif it['kind'] == 'dropped':
-            print(f"  {it['layer']}: {it['entities']} объектов удалены (unknown: drop)")
+            print(f"  {it['layer']}: {it['entities']} entities dropped (unknown: drop)")
         elif it['kind'] == 'unknown_layer':
-            print(f"  ВНИМАНИЕ: неизвестный слой {it['layer']} "
-                  f"({it['entities']} объектов, действие: {it['action']})")
+            print(f"  WARNING: unknown layer {it['layer']} "
+                  f"({it['entities']} entities, action: {it['action']})")
         elif it['kind'] == 'unknown_summary':
-            print(f"  ВНИМАНИЕ: {it['entities']} объектов ({it['pct']}%) на неизвестных слоях "
-                  f"— порог {it['threshold_pct']}% превышен")
+            print(f"  WARNING: {it['entities']} entities ({it['pct']}%) on unknown layers "
+                  f"— threshold {it['threshold_pct']}% exceeded")
     if items:
         print(f'  {label}: {len(items)}')
 
@@ -65,9 +66,9 @@ def cmd_check(args):
         if not compliant:
             exit_code = 1
         if not args.json:
-            print(f"{path.name}: {'соответствует стандарту' if compliant else 'НАРУШЕНИЯ'}")
-            _print_report(report['violations'], 'нарушений')
-            _print_report(report['warnings'], 'предупреждений')
+            print(f"{path.name}: {'compliant' if compliant else 'VIOLATIONS'}")
+            _print_report(report['violations'], 'violations')
+            _print_report(report['warnings'], 'warnings')
     if args.json:
         print(json.dumps({'files': results}, ensure_ascii=False, indent=2))
     return exit_code
@@ -91,13 +92,13 @@ def cmd_apply(args):
         if changed:
             exit_code = 1
         if not args.json:
-            status = 'изменения применены' if changed else 'уже соответствует'
+            status = 'changes applied' if changed else 'already compliant'
             out_note = ''
             if changed and not args.dry_run:
                 out_note = f" -> {entry.get('output')}"
             print(f"{path.name}: {status}{out_note}")
-            _print_report(report['changes'], 'изменений')
-            _print_report(report['warnings'], 'предупреждений')
+            _print_report(report['changes'], 'changes')
+            _print_report(report['warnings'], 'warnings')
     if args.json:
         print(json.dumps({'files': results}, ensure_ascii=False, indent=2))
     return exit_code
@@ -106,31 +107,31 @@ def cmd_apply(args):
 def build_parser():
     p = argparse.ArgumentParser(
         prog='dxflint',
-        description='Линтер/форматтер для CAD-чертежей: проверка и приведение '
-                    'к декларативному стандарту')
+        description='Linter/formatter for CAD drawings: check and reconcile '
+                    'against a declarative standard')
     p.add_argument('--version', action='version', version=f'dxflint {__version__}')
     sub = p.add_subparsers(dest='command', required=True)
 
-    sp = sub.add_parser('check', help='проверить файлы против стандарта')
-    sp.add_argument('files', nargs='+', help='файлы .dxf')
-    sp.add_argument('-s', '--standard', required=True, help='файл стандарта (JSON)')
-    sp.add_argument('--json', action='store_true', help='машиночитаемый вывод')
+    sp = sub.add_parser('check', help='check files against the standard')
+    sp.add_argument('files', nargs='+', help='.dxf files')
+    sp.add_argument('-s', '--standard', required=True, help='standard file (JSON)')
+    sp.add_argument('--json', action='store_true', help='machine-readable output')
     sp.set_defaults(func=cmd_check)
 
-    sp = sub.add_parser('apply', help='привести файлы к стандарту')
-    sp.add_argument('files', nargs='+', help='файлы .dxf')
-    sp.add_argument('-s', '--standard', required=True, help='файл стандарта (JSON)')
-    sp.add_argument('-o', '--out', required=True, help='каталог для результатов')
+    sp = sub.add_parser('apply', help='reconcile files to the standard')
+    sp.add_argument('files', nargs='+', help='.dxf files')
+    sp.add_argument('-s', '--standard', required=True, help='standard file (JSON)')
+    sp.add_argument('-o', '--out', required=True, help='output directory')
     sp.add_argument('--dry-run', action='store_true',
-                    help='только отчёт, ничего не записывать')
-    sp.add_argument('--json', action='store_true', help='машиночитаемый вывод')
+                    help='report only, write nothing')
+    sp.add_argument('--json', action='store_true', help='machine-readable output')
     sp.set_defaults(func=cmd_apply)
     return p
 
 
 def main(argv=None):
-    # Пайпы/редиректы на Windows по умолчанию в cp1251 — вывод с кириллицей
-    # (имена слоёв стандарта) должен быть UTF-8 и без трейсбеков печати.
+    # Pipes/redirects on Windows default to cp1251 — output carrying
+    # non-ASCII layer names must be UTF-8 without printing tracebacks.
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
         sys.stderr.reconfigure(encoding='utf-8', errors='replace')
@@ -140,7 +141,7 @@ def main(argv=None):
     try:
         return args.func(args)
     except StandardError as e:
-        print(f'ОШИБКА: {e}', file=sys.stderr)
+        print(f'ERROR: {e}', file=sys.stderr)
         return 2
 
 

@@ -1,4 +1,9 @@
-"""Общие фикстуры: синтетические чертежи и файлы стандарта."""
+"""Shared fixtures: synthetic drawings and standard files.
+
+Cyrillic layer names here are DATA on purpose: the real-world case from
+ArchiTask (the 2026-12-24 layer-drift test) and unicode coverage for a
+universal library.
+"""
 import json
 
 import ezdxf
@@ -31,7 +36,7 @@ def standard():
 
 
 def make_doc(layer_counts):
-    """Синтетический чертёж: {слой: количество LINE-объектов}."""
+    """Synthetic drawing: {layer: number of LINE entities}."""
     doc = ezdxf.new('R2010')
     msp = doc.modelspace()
     for layer, n in layer_counts.items():
@@ -44,5 +49,5 @@ def make_doc(layer_counts):
 
 @pytest.fixture
 def doc():
-    """Сырой экспорт архитектора: словарь живого 2026-12-24 кейса."""
+    """A raw architect export: the live 2026-12-24 case vocabulary."""
     return make_doc({'КР': 5, 'ВК': 3, 'АР_Окна': 2, '1_ОСИ': 2, 'АР_ВИД': 1})

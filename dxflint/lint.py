@@ -1,21 +1,22 @@
-"""Чистый движок проверки/применения стандарта по слоям.
+"""Pure check/apply engine for the layer standard.
 
-Работает с загруженным документом ezdxf: без печати, без файлового
-ввода-вывода. Отчёты — списки словарей (готовы к --json).
+Works on a loaded ezdxf document: no printing, no file I/O. Reports are
+lists of dicts (ready for --json, language-neutral).
 
-Область v1: модели и определения блоков; листы (Paper_Space) и
-геометрия размеров (*D) не затрагиваются (наследие proven-кода
-ArchiTask); DIFF-слои dxfdiff игнорируются всегда."""
+v1 scope: modelspace and block definitions; Paper_Space layouts and
+dimension geometry (*D) are not touched (proven ArchiTask behavior);
+dxfdiff's DIFF_* layers are always ignored.
+"""
 from collections import Counter
 
 
 def resolve_layer(name, layers_cfg):
-    """Целевой слой для имени `name` по секции "layers" стандарта.
+    """Target layer for `name` per the "layers" section of a standard.
 
-    Приоритет: точное имя цели -> псевдоним -> правила match по порядку ->
-    политика unknown (to0 | keep | drop). Регистр не важен.
-    Возвращает (target, rule): rule in {'target','alias','match','unknown'};
-    target=None при unknown action 'drop' (объекты удаляются).
+    Precedence: exact target name -> alias -> match rules in file order ->
+    the unknown policy (to0 | keep | drop). Case-insensitive.
+    Returns (target, rule) with rule in {'target','alias','match','unknown'};
+    target=None for unknown action 'drop' (entities get deleted).
     """
     targets = layers_cfg.get('targets', {})
     upper = name.upper()
@@ -40,8 +41,8 @@ def resolve_layer(name, layers_cfg):
 
 
 def iter_entities(doc):
-    """Объекты модели и определений блоков (кроме листов и *D),
-    с их текущим слоем; DIFF-слои пропускаются."""
+    """Entities of the modelspace and block definitions (excluding
+    Paper_Space and *D), with their current layer; DIFF_* layers skipped."""
     spaces = [doc.modelspace()]
     for block in doc.blocks:
         block_name = block.name
@@ -59,7 +60,7 @@ def iter_entities(doc):
 
 
 def _resolve_all(doc, standard):
-    """{(слой, цель, правило): количество объектов}."""
+    """{(layer, target, rule): entity count}."""
     layers_cfg = standard.get('layers', {})
     counts = Counter()
     for _, layer in iter_entities(doc):
@@ -69,8 +70,8 @@ def _resolve_all(doc, standard):
 
 
 def check_document(doc, standard):
-    """Проверить документ: нарушения (слой != цель) и предупреждения
-    (слои, попавшие под политику unknown)."""
+    """Check the document: violations (layer != target) and warnings
+    (layers that fell to the unknown policy)."""
     violations, warnings = [], []
     threshold = standard.get('layers', {}).get('unknown', {}).get('warn_threshold_pct')
     total = sum(_resolve_all(doc, standard).values()) or 1
@@ -92,8 +93,8 @@ def check_document(doc, standard):
 
 
 def _ensure_layer_def(doc, name, source_layer):
-    """Создать определение слоя, если его нет; цвет и тип линии
-    наследуются у исходного слоя, чтобы вид объектов не поменялся."""
+    """Create the layer definition if missing; color and linetype are
+    inherited from the source layer so the look does not change."""
     if name == '0' or name in doc.layers:
         return
     try:
@@ -104,9 +105,9 @@ def _ensure_layer_def(doc, name, source_layer):
 
 
 def apply_to_document(doc, standard):
-    """Применить стандарт к документу (в памяти): перенести объекты на
-    целевые слои, unknown 'drop' — удалить объекты. Возвращает отчёт об
-    изменениях. Идемпотентно: повтор на своём результате — ноль изменений."""
+    """Apply the standard to the document (in memory): move entities to
+    target layers; unknown 'drop' deletes them. Returns the change report.
+    Idempotent: a second run on its own output reports zero changes."""
     layers_cfg = standard.get('layers', {})
     changes, warnings = [], []
     by_layer = {}
@@ -117,8 +118,6 @@ def apply_to_document(doc, standard):
         if target is None:                       # unknown: drop
             for entity in entities:
                 entity.destroy()
-                # блоки могли ссылаться на объект — это нормально для v1:
-                # удаляются только объекты, определения блоков остаются
             changes.append({'kind': 'dropped', 'layer': layer,
                             'entities': len(entities), 'rule': rule})
             continue
