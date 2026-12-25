@@ -57,6 +57,22 @@ def _print_report(items, label):
                 print(f"  {it['layer']}: lineweight set to {it['set']}")
         elif it['kind'] == 'purge_layer':
             print(f"  {it['layer']}: unused layer definition removed")
+        elif it['kind'] == 'style':
+            print(f"  {it['style']}: {it['entities']} text refs -> {it['target']} ({it['rule']})")
+        elif it['kind'] == 'style_table':
+            if 'set_font' in it:
+                print(f"  {it['style']}: style font set to {it['set_font']}")
+            else:
+                actual = it['actual_font'] or 'missing'
+                print(f"  {it['style']}: style font {actual} != {it['expected_font']}")
+        elif it['kind'] == 'purge_style':
+            print(f"  {it['style']}: unused style definition removed")
+        elif it['kind'] == 'unknown_style':
+            print(f"  WARNING: unknown text style {it['style']} ({it['entities']} entities)")
+        elif it['kind'] == 'entity_type':
+            print(f"  {it['type']}: {it['entities']} entities of a dropped type")
+        elif it['kind'] == 'dropped_type':
+            print(f"  {it['type']}: {it['entities']} entities removed (drop_types)")
         elif it['kind'] == 'unknown_layer':
             print(f"  WARNING: unknown layer {it['layer']} "
                   f"({it['entities']} entities, action: {it['action']})")

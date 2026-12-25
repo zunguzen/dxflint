@@ -124,10 +124,10 @@ dxflint --version
 1. [x] Skeleton: pyproject, package, CLI with `check`/`apply` on one file; layer
        engine with aliases + `match` + `unknown` (the proven ~100 lines from
        Archi_task `task.py`, generalized); synthetic-fixture tests.
-2. [~] Colors + lineweights per target; `purge_unused`; warnings (unknown layers,
+2. [x] Colors + lineweights per target; `purge_unused`; warnings (unknown layers,
        threshold, overrides); report format (text + JSON).
-3. [ ] Text styles (aliases + style table); `entities.drop_types`.
-4. [ ] Batch: directories, `-o`, `--dry-run`; idempotency + non-destructiveness
+3. [x] Text styles (aliases + style table); `entities.drop_types`.
+4. [x] Batch: directories, `-o`, `--dry-run`; idempotency + non-destructiveness (landed with slice 1)
        tests; exit codes.
 5. [ ] README + PyPI readiness (PEP 639 metadata, build, `twine check`) — upload
        only on the owner's explicit go.
